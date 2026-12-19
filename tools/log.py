@@ -40,6 +40,11 @@ file_handler.setLevel(BUG)
 logger.addHandler(console_handler)
 logger.addHandler(file_handler)
 
+# 第三方库日志降噪：模型 SDK 与 HTTP 层的 DEBUG 会刷屏，这里只保留 WARNING 及以上，
+# 避免把请求细节写进日志，也符合“日志不记录结果明细与密钥”的要求。
+for _noisy in ("openai", "httpx", "httpx2", "httpcore", "httpcore2", "urllib3"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
+
 # 6. 自动化测试报告文件处理器：复用本文件的格式与等级，不新增独立日志方案
 _test_report_handler = None
 

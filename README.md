@@ -36,7 +36,8 @@
 | 看板 | 5 | 人事概览、部门人数分布、部门人力成本、考勤异常报表、考勤月度汇总 | 已实现 |
 | 考勤 | 5 | 明细查询、详情、录入、更正状态、软删除 | 已实现 |
 | 薪资 | 5 | 组合查询、按部门汇总、录入、更正金额、删除 | 已实现 |
-| **合计** | **29** | — | — |
+| 自然语言查询 | 1 | 自然语言 → SQL（只读），展示生成的 SQL 与结果 | 已实现 |
+| **合计** | **30** | — | — |
 
 > 部门模块**无 PATCH**：改名统一走 `PUT /depts/put/{dept_id}`；员工局部更新统一走 `PUT /emps/{emp_id}`（请求体为字段字典，白名单 `Updatable_Fields`）。角色模块无独立详情接口。完整清单见 `docs/接口文档.md`。
 
@@ -64,6 +65,8 @@
 | `uvicorn` | `file://` 本地路径 | ASGI 服务器 |
 | `email-validator` | `2.4.0` | 依赖清单中列出 |
 | `packaging` | `26.3` | 依赖清单中列出 |
+| `openai` | `3.70.0` | 调用 DeepSeek（OpenAI 兼容接口，`temperature=0`） |
+| `sqlglot` | `30.41.0` | SQL 语法树解析与安全校验 |
 
 源码实际 import 的第三方库：`fastapi`、`pydantic`、`pydantic_settings`、`sqlalchemy`、`sqlalchemy.orm`、`uvicorn`，以及标准库 `os`、`re`、`logging`、`pathlib`、`datetime`、`enum`、`typing`、`abc`。`requirements.txt` 多数条目为 `file:///C:/Users/...` 本机绝对路径，跨机器不可直接 `pip install -r`；**可移植安装方式待确认**。
 
@@ -125,7 +128,7 @@ zhilian_human_resources_system/
 
 ## 5. 主要配置
 
-### 5.1 `.env`（7 个键）
+### 5.1 `.env`（11 个键）
 
 | 键 | 值（非敏感项） | 说明 |
 |---|---|---|
@@ -136,6 +139,11 @@ zhilian_human_resources_system/
 | `DB_NAME` | `zhilian` | 库名 |
 | `DB_CHARSET` | `utf8mb4` | 字符集 |
 | `DB_URL` | `mysql+pymysql://${DB_USER}:${DB_PWD}@${DB_HOST}:${DB_PORT}/${DB_NAME}?charset=${DB_CHARSET}` | SQLAlchemy 连接串 |
+| `AI_DB_USER` | `ai_readonly` | 自然语言查询专用只读账号 |
+| `AI_DB_PASSWORD` | 〈见 `.env`，本文档不复述凭据值〉 | 只读账号密码 |
+| `DEEPSEEK_API_KEY` | 〈见 `.env`，本文档不复述凭据值〉 | DeepSeek 密钥，仅存 `.env` |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek API 地址 |
+| `DEEPSEEK_MODEL` | `deepseek-chat` | 模型名 |
 
 `DB_URL` 使用 `${VAR}` 占位符；本机实测 `localhost:3306/zhilian` 可正常连接。
 
