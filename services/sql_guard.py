@@ -87,6 +87,8 @@ def validate_sql(sql: str) -> GuardResult:
         return GuardResult(False, "", "SQL 为空")
     if _has_stacked_statement(text):
         return GuardResult(False, "", "只允许一条 SELECT 语句")
+    if _has_executable_comment(text):
+        return GuardResult(False, "", "不允许 MySQL 可执行注释或优化器提示")
     try:
         statements = sqlglot.parse(text, dialect="mysql")
     except SqlglotError as exc:
@@ -106,6 +108,56 @@ def validate_sql(sql: str) -> GuardResult:
         return GuardResult(False, "", str(exc))
     rewritten = statement.sql(dialect="mysql")
     return GuardResult(True, rewritten, "通过")
+
+
+def _has_executable_comment(text: str) -> bool:
+    """检测 MySQL 可执行注释 /*!...*/ 与优化器提示 /*+...*/。
+
+    这两类注释 MySQL 会当作可执行内容或提示处理，可能绕过 AST 校验，
+    因此在这里显式拒绝，而不是依赖提示词。
+    """
+    in_single = False
+    in_double = False
+    in_line_comment = False
+    in_block_comment = False
+    length = len(text)
+    index = 0
+    while index < length:
+        char = text[index]
+        nxt = text[index + 1] if index + 1 < length else ""
+        if in_line_comment:
+            if char == "\n":
+                in_line_comment = False
+            index += 1
+            continue
+        if in_block_comment:
+            if char == "*" and nxt == "/":
+                in_block_comment = False
+                index += 2
+                continue
+            index += 1
+            continue
+        if not in_single and not in_double and char == "-" and nxt == "-":
+            in_line_comment = True
+            index += 2
+            continue
+        if not in_single and not in_double and char == "#":
+            in_line_comment = True
+            index += 1
+            continue
+        if not in_single and not in_double and char == "/" and nxt == "*":
+            after = text[index + 2] if index + 2 < length else ""
+            if after in ("!", "+"):
+                return True
+            in_block_comment = True
+            index += 2
+            continue
+        if char == "'" and not in_double:
+            in_single = not in_single
+        elif char == '"' and not in_single:
+            in_double = not in_double
+        index += 1
+    return False
 
 
 def _has_stacked_statement(text: str) -> bool:
