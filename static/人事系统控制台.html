@@ -1436,6 +1436,7 @@ body[data-route=doc] .page-title::after{content:'SIX STONES'}
             <button class="nav-btn" data-route="emp">员工管理</button>
             <button class="nav-btn" data-route="salary">薪资管理</button>
             <button class="nav-btn" data-route="att">考勤管理</button>
+            <button class="nav-btn" data-route="ai">AI 查询</button>
             <button class="nav-btn" data-route="doc">功能说明</button>
         </nav>
         <div class="conn">
@@ -3237,6 +3238,106 @@ body[data-route=doc] .page-title::after{content:'SIX STONES'}
     };
 
     /* ==================================================================
+ * 8.5 AI 查询（只读自然语言查询）
+ * ================================================================ */
+    S.routes.ai = async function () {
+        document.getElementById("app").innerHTML = `
+  <div class="page-head">
+    <div class="page-title">AI 查询</div>
+    <div class="page-desc">用自然语言查询人事数据（只读）。系统会展示生成的 SQL 与查询结果；涉及工资、证件、银行卡、密码等敏感信息的问题将无法回答。</div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <div class="toolbar">
+        <div class="field wide"><label>你的问题</label><input id="aiq" placeholder="例如：技术部有多少名在职员工？"/></div>
+        <button class="btn btn-primary" id="aigo">查询</button>
+      </div>
+    </div>
+    <div id="aisql" class="card-sub" style="padding:10px 18px 2px;min-height:18px"></div>
+    <div id="aitable"></div>
+  </div>`;
+
+        const sqlBox = document.getElementById("aisql");
+        const tableBox = document.getElementById("aitable");
+
+        const renderTable = (columns, rows, rowCount, summary) => {
+            tableBox.textContent = "";
+            if (summary) {
+                const s = document.createElement("div");
+                s.className = "card-sub";
+                s.style.cssText = "padding:10px 18px 2px";
+                s.textContent = summary;
+                tableBox.appendChild(s);
+            }
+            if (!columns || !columns.length) {
+                const em = document.createElement("div");
+                em.className = "empty";
+                em.textContent = "没有返回数据";
+                tableBox.appendChild(em);
+                return;
+            }
+            const wrap = document.createElement("div");
+            wrap.className = "tbl-wrap";
+            const table = document.createElement("table");
+            table.className = "tbl";
+            const thead = document.createElement("thead");
+            const tr = document.createElement("tr");
+            columns.forEach(c => {
+                const th = document.createElement("th");
+                th.textContent = c;
+                tr.appendChild(th);
+            });
+            thead.appendChild(tr);
+            table.appendChild(thead);
+            const tbody = document.createElement("tbody");
+            (rows || []).forEach(r => {
+                const row = document.createElement("tr");
+                columns.forEach(c => {
+                    const td = document.createElement("td");
+                    const v = r && r[c] !== undefined && r[c] !== null ? String(r[c]) : "—";
+                    td.textContent = v;
+                    row.appendChild(td);
+                });
+                tbody.appendChild(row);
+            });
+            table.appendChild(tbody);
+            wrap.appendChild(table);
+            tableBox.appendChild(wrap);
+            const foot = document.createElement("div");
+            foot.className = "card-sub";
+            foot.style.cssText = "padding:8px 18px 2px";
+            foot.textContent = "共 " + rowCount + " 行";
+            tableBox.appendChild(foot);
+        };
+
+        const ask = async () => {
+            const q = document.getElementById("aiq").value.trim();
+            if (!q) { toast("请输入要查询的问题", "bad"); return; }
+            sqlBox.textContent = "正在生成查询…";
+            tableBox.textContent = "";
+            try {
+                const res = await api("POST", "/ai/query", {body: {question: q}});
+                const d = res && res.data ? res.data : {};
+                sqlBox.textContent = "SQL：" + (d.sql || "");
+                renderTable(d.columns, d.rows, d.row_count, d.summary);
+            } catch (e) {
+                sqlBox.textContent = "";
+                tableBox.textContent = "";
+                const em = document.createElement("div");
+                em.className = "empty";
+                em.style.color = "#cf4b57";
+                em.textContent = (e && e.message) ? e.message : "查询失败，请稍后重试";
+                tableBox.appendChild(em);
+            }
+        };
+
+        document.getElementById("aigo").onclick = ask;
+        document.getElementById("aiq").addEventListener("keydown", e => {
+            if (e.key === "Enter") ask();
+        });
+    };
+
+    /* ==================================================================
  * 9. 路由与启动
  * ================================================================ */
     const ROUTE_TITLE = {
@@ -3246,6 +3347,7 @@ body[data-route=doc] .page-title::after{content:'SIX STONES'}
         emp: "员工管理",
         salary: "薪资管理",
         att: "考勤管理",
+        ai: "AI 查询",
         doc: "功能说明"
     };
 
